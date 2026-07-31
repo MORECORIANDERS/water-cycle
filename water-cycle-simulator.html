@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌍 水循环交互模拟器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: #0b1a2e;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ===== 主场景容器 ===== */
+  .scene-wrapper {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    max-width: 1200px;
+    max-height: 800px;
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 20px 80px rgba(0,0,0,0.6);
+    cursor: default;
+  }
+
+  .scene {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(180deg,
+      #0b2b5e 0%,
+      #1a6bc4 25%,
+      #5bb5e8 48%,
+      #8ed6f0 55%,
+      #b5e6f5 60%,
+      #e8f6ff 65%,
+      #c8e8f8 70%);
+    overflow: hidden;
+  }
+
+  /* ===== 太阳 ===== */
+  .sun {
+    position: absolute;
+    top: 6%;
+    right: 10%;
+    width: clamp(40px, 7vw, 80px);
+    height: clamp(40px, 7vw, 80px);
+    background: radial-gradient(circle at 35% 35%, #fff7b0, #ffd700 40%, #ffaa00);
+    border-radius: 50%;
+    box-shadow:
+      0 0 30px rgba(255,215,0,0.4),
+      0 0 60px rgba(255,215,0,0.2),
+      0 0 120px rgba(255,200,0,0.1);
+    animation: sun-pulse 4s ease-in-out infinite;
+    z-index: 2;
+  }
+  @keyframes sun-pulse {
+    0%, 100% { box-shadow: 0 0 30px rgba(255,215,0,0.4), 0 0 60px rgba(255,215,0,0.2); }
+    50% { box-shadow: 0 0 40px rgba(255,215,0,0.6), 0 0 90px rgba(255,215,0,0.3); }
+  }
+  .sun-rays {
+    position: absolute;
+    top: -30%;
+    left: -30%;
+    width: 160%;
+    height: 160%;
+    background: radial-gradient(circle at center, rgba(255,215,0,0.15) 30%, transparent 70%);
+    border-radius: 50%;
+    animation: rays-rotate 30s linear infinite;
+  }
+  @keyframes rays-rotate {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  /* ===== 云朵 ===== */
+  .cloud {
+    position: absolute;
+    cursor: pointer;
+    z-index: 5;
+    transition: transform 0.3s ease, filter 0.3s ease;
+    filter: drop-shadow(0 4px 15px rgba(0,0,0,0.1));
+  }
+  .cloud:hover {
+    transform: scale(1.08);
+    filter: drop-shadow(0 4px 25px rgba(255,255,255,0.3));
+  }
+  .cloud:active { transform: scale(0.95); }
+
+  .cloud-body {
+    position: relative;
+    background: #fff;
+    border-radius: 50%;
+  }
+  .cloud-body::before,
+  .cloud-body::after {
+    content: '';
+    position: absolute;
+    background: #fff;
+    border-radius: 50%;
+  }
+
+  /* 云1 — 大云，偏左 */
+  .cloud-1 {
+    top: 8%;
+    left: 10%;
+    width: clamp(100px, 18vw, 200px);
+  }
+  .cloud-1 .cloud-body {
+    width: 100%;
+    padding-bottom: 50%;
+    background: radial-gradient(ellipse at 50% 60%, #ffffff, #eef5ff);
+    border-radius: 50%;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.08);
+  }
+  .cloud-1 .cloud-body::before {
+    width: 55%;
+    height: 70%;
+    background: radial-gradient(ellipse at 50% 50%, #ffffff, #e8f0ff);
+    top: -35%;
+    left: 20%;
+    border-radius: 50%;
+  }
+  .cloud-1 .cloud-body::after {
+    width: 40%;
+    height: 55%;
+    background: radial-gradient(ellipse at 50% 50%, #ffffff, #e8f0ff);
+    top: -20%;
+    right: 10%;
+    border-radius: 50%;
+  }
+
+  /* 云2 — 中云，居中偏右 */
+  .cloud-2 {
+    top: 14%;
+    left: 45%;
+    width: clamp(80px, 14vw, 160px);
+  }
+  .cloud-2 .cloud-body {
+    width: 100%;
+    padding-bottom: 45%;
+    background: radial-gradient(ellipse at 50% 60%, #ffffff, #eef5ff);
+    border-radius: 50%;
+    box-shadow: 0 6px 25px rgba(0,0,0,0.08);
+  }
+  .cloud-2 .cloud-body::before {
+    width: 50%;
+    height: 65%;
+    background: radial-gradient(ellipse at 50% 50%, #ffffff, #e8f0ff);
+    top: -30%;
+    left: 25%;
+    border-radius: 50%;
+  }
+  .cloud-2 .cloud-body::after {
+    width: 35%;
+    height: 50%;
+    background: radial-gradient(ellipse at 50% 50%, #ffffff, #e8f0ff);
+    top: -15%;
+    right: 12%;
+    border-radius: 50%;
+  }
+
+  /* 云3 — 小云，极左 */
+  .cloud-3 {
+    top: 5%;
+    left: 72%;
+    width: clamp(60px, 10vw, 120px);
+  }
+  .cloud-3 .cloud-body {
+    width: 100%;
+    padding-bottom: 40%;
+    background: radial-gradient(ellipse at 50% 60%, #ffffff, #eef5ff);
+    border-radius: 50%;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+  }
+  .cloud-3 .cloud-body::before {
+    width: 45%;
+    height: 60%;
+    background: radial-gradient(ellipse at 50% 50%, #ffffff, #e8f0ff);
+    top: -25%;
+    left: 20%;
+    border-radius: 50%;
+  }
+  .cloud-3 .cloud-body::after {
+    width: 30%;
+    height: 45%;
+    background: radial-gradient(ellipse at 50% 50%, #ffffff, #e8f0ff);
+    top: -12%;
+    right: 10%;
+    border-radius: 50%;
+  }
+
+  /* 云朵脉冲提示 */
+  .cloud-hint {
+    position: absolute;
+    bottom: -20px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: clamp(10px, 1.2vw, 14px);
+    color: rgba(255,255,255,0.85);
+    background: rgba(0,0,0,0.25);
+    padding: 2px 12px;
+    border-radius: 20px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease, bottom 0.4s ease;
+    backdrop-filter: blur(4px);
+  }
+  .cloud:hover .cloud-hint {
+    opacity: 1;
+    bottom: -28px;
+  }
+  .cloud .click-ripple {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 20px;
+    height: 20px;
+    background: rgba(255,255,255,0.4);
+    border-radius: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    pointer-events: none;
+  }
+  .cloud .click-ripple.active {
+    animation: ripple-out 0.8s ease-out forwards;
+  }
+  @keyframes ripple-out {
+    to { transform: translate(-50%, -50%) scale(8); opacity: 0; }
+  }
+
+  /* ===== 云朵浮动 ===== */
+  .cloud-1 { animation: float-cloud-1 6s ease-in-out infinite; }
+  .cloud-2 { animation: float-cloud-2 7s ease-in-out infinite; }
+  .cloud-3 { animation: float-cloud-3 5s ease-in-out infinite; }
+  @keyframes float-cloud-1 {
+    0%, 100% { transform: translate(0, 0); }
+    50% { transform: translate(15px, -8px); }
+  }
+  @keyframes float-cloud-2 {
+    0%, 100% { transform: translate(0, 0); }
+    50% { transform: translate(-12px, -5px); }
+  }
+  @keyframes float-cloud-3 {
+    0%, 100% { transform: translate(0, 0); }
+    50% { transform: translate(8px, -6px); }
+  }
+
+  /* ===== 山脉 ===== */
+  .mountains {
+    position: absolute;
+    bottom: 30%;
+    left: 0;
+    right: 0;
+    height: 25%;
+    z-index: 1;
+  }
+  .mountain {
+    position: absolute;
+    bottom: 0;
+    width: 40%;
+    height: 100%;
+    background: linear-gradient(135deg, #2d5a27, #3d7a35, #4a8a42);
+    clip-path: polygon(0% 100%, 30% 20%, 50% 0%, 70% 10%, 100% 100%);
+    border-radius: 0;
+  }
+  .mountain-1 {
+    left: -5%;
+    height: 90%;
+    background: linear-gradient(135deg, #1e4a1a, #2d6a27, #3a7a32);
+  }
+  .mountain-2 {
+    left: 25%;
+    height: 100%;
+    background: linear-gradient(135deg, #2a5a24, #3a7a32, #4a8a42);
+  }
+  .mountain-3 {
+    right: -5%;
+    height: 75%;
+    background: linear-gradient(135deg, #1e4a1a, #2d6a27, #3a7a32);
+    clip-path: polygon(0% 100%, 20% 5%, 50% 0%, 80% 20%, 100% 100%);
+  }
+  .mountain-snow {
+    position: absolute;
+    top: 2%;
+    left: 35%;
+    width: 30%;
+    height: 18%;
+    background: rgba(255,255,255,0.7);
+    clip-path: polygon(20% 100%, 50% 0%, 80% 100%);
+    border-radius: 0;
+  }
+  .mountain-2 .mountain-snow {
+    left: 32%;
+    width: 36%;
+    height: 15%;
+  }
+
+  /* ===== 地面 / 丘陵 ===== */
+  .ground {
+    position: absolute;
+    bottom: 28%;
+    left: -5%;
+    right: -5%;
+    height: 18%;
+    z-index: 3;
+  }
+  .hill {
+    position: absolute;
+    bottom: 0;
+    border-radius: 50% 50% 0 0;
+    background: linear-gradient(180deg, #5aad4a, #4a9a3a);
+  }
+  .hill-1 {
+    left: 0%;
+    width: 35%;
+    height: 80%;
+    background: linear-gradient(180deg, #6abf5a, #4a9a3a);
+  }
+  .hill-2 {
+    right: 10%;
+    width: 40%;
+    height: 65%;
+    background: linear-gradient(180deg, #5aad4a, #3d8a2e);
+  }
+  .hill-3 {
+    left: 45%;
+    width: 25%;
+    height: 50%;
+    background: linear-gradient(180deg, #6abf5a, #4a9a3a);
+  }
+
+  /* ===== 树木 ===== */
+  .tree {
+    position: absolute;
+    z-index: 4;
+  }
+  .tree-trunk {
+    width: clamp(3px, 0.5vw, 6px);
+    height: clamp(10px, 1.5vw, 20px);
+    background: #6d4c2a;
+    margin: 0 auto;
+    border-radius: 2px;
+  }
+  .tree-top {
+    width: 0;
+    height: 0;
+    border-left: clamp(10px, 1.5vw, 20px) solid transparent;
+    border-right: clamp(10px, 1.5vw, 20px) solid transparent;
+    border-bottom: clamp(18px, 2.5vw, 32px) solid #3d8a2e;
+    margin-bottom: -2px;
+  }
+  .tree-1 { bottom: 58%; left: 18%; }
+  .tree-2 { bottom: 55%; left: 35%; }
+  .tree-3 { bottom: 56%; right: 25%; }
+  .tree-4 { bottom: 60%; right: 38%; }
+
+  /* ===== 河流 ===== */
+  .river {
+    position: absolute;
+    bottom: 30%;
+    left: 0;
+    right: 0;
+    height: 8%;
+    z-index: 4;
+    cursor: pointer;
+    transition: filter 0.3s ease;
+  }
+  .river:hover {
+    filter: brightness(1.15) drop-shadow(0 0 20px rgba(100,200,255,0.3));
+  }
+  .river path {
+    fill: none;
+    stroke: url(#riverGradient);
+    stroke-width: clamp(8px, 1.5vw, 20px);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 2px 8px rgba(30,144,255,0.3));
+  }
+  .river-svg {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    bottom: 0;
+  }
+  .river-shimmer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg,
+      transparent 0%, transparent 20%,
+      rgba(255,255,255,0.15) 40%, rgba(255,255,255,0.3) 50%,
+      rgba(255,255,255,0.15) 60%, transparent 80%, transparent 100%);
+    background-size: 200% 100%;
+    animation: shimmer 3s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  .river-hint {
+    position: absolute;
+    top: -24px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: clamp(10px, 1.2vw, 14px);
+    color: rgba(255,255,255,0.9);
+    background: rgba(0,40,80,0.4);
+    padding: 2px 14px;
+    border-radius: 20px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease, top 0.4s ease;
+    backdrop-filter: blur(4px);
+  }
+  .river:hover .river-hint {
+    opacity: 1;
+    top: -32px;
+  }
+
+  /* ===== 海洋 ===== */
+  .ocean {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 30%;
+    background: linear-gradient(180deg,
+      #1a8fc4 0%,
+      #1a7ab5 20%,
+      #1565a0 45%,
+      #0d4a7a 70%,
+      #0a3a5e 100%);
+    z-index: 6;
+    cursor: pointer;
+    transition: filter 0.3s ease;
+  }
+  .ocean:hover {
+    filter: brightness(1.1);
+  }
+
+  /* 海浪 SVG */
+  .waves {
+    position: absolute;
+    top: -8px;
+    left: 0;
+    width: 200%;
+    height: 30px;
+    animation: wave-move 4s linear infinite;
+  }
+  .waves-2 {
+    top: -4px;
+    animation: wave-move 6s linear infinite reverse;
+    opacity: 0.6;
+  }
+  @keyframes wave-move {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+
+  /* 海洋光泽 */
+  .ocean-shimmer {
+    position: absolute;
+    top: 5%;
+    left: 0;
+    width: 100%;
+    height: 30%;
+    background: linear-gradient(90deg,
+      transparent 0%, transparent 30%,
+      rgba(255,255,255,0.08) 45%, rgba(255,255,255,0.15) 50%,
+      rgba(255,255,255,0.08) 55%, transparent 70%, transparent 100%);
+    background-size: 200% 100%;
+    animation: shimmer 4s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .ocean-hint {
+    position: absolute;
+    top: 20%;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: clamp(11px, 1.3vw, 16px);
+    color: rgba(255,255,255,0.9);
+    background: rgba(0,20,50,0.35);
+    padding: 4px 18px;
+    border-radius: 20px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease, top 0.4s ease;
+    backdrop-filter: blur(4px);
+    z-index: 10;
+  }
+  .ocean:hover .ocean-hint {
+    opacity: 1;
+    top: 16%;
+  }
+
+  /* ===== 指示标签（永久显示） ===== */
+  .label {
+    position: absolute;
+    font-size: clamp(11px, 1.3vw, 16px);
+    font-weight: 600;
+    color: rgba(255,255,255,0.85);
+    text-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    z-index: 7;
+    pointer-events: none;
+    letter-spacing: 1px;
+  }
+  .label-cloud { top: 3%; left: 50%; transform: translateX(-50%); }
+  .label-river { bottom: 32%; left: 42%; }
+  .label-ocean { bottom: 8%; left: 50%; transform: translateX(-50%); }
+
+  .label-icon {
+    display: inline-block;
+    margin-right: 4px;
+    animation: bounce 2s ease-in-out infinite;
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+
+  /* ===== 粒子动画容器 ===== */
+  .particle-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 8;
+  }
+
+  /* 雨滴 */
+  .raindrop {
+    position: absolute;
+    width: 2px;
+    background: linear-gradient(180deg, rgba(180,220,255,0.1), rgba(180,220,255,0.8));
+    border-radius: 0 0 50% 50%;
+    animation: raindrop-fall linear forwards;
+    pointer-events: none;
+  }
+  @keyframes raindrop-fall {
+    0% { opacity: 1; }
+    90% { opacity: 0.8; }
+    100% { opacity: 0; }
+  }
+
+  /* 蒸发粒子 */
+  .evap-particle {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.6), rgba(200,230,255,0.2));
+    pointer-events: none;
+    animation: evap-rise linear forwards;
+  }
+  @keyframes evap-rise {
+    0% { transform: translateY(0) scale(0.5); opacity: 0; }
+    10% { opacity: 0.8; }
+    70% { opacity: 0.6; }
+    100% { transform: translateY(-200px) scale(1.8); opacity: 0; }
+  }
+
+  /* 径流粒子 */
+  .runoff-particle {
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 40%, #64d8ff, #2196f3);
+    pointer-events: none;
+    box-shadow: 0 0 6px rgba(33,150,243,0.5);
+  }
+
+  /* ===== 弹窗 ===== */
+  .modal-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.35);
+    z-index: 50;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    backdrop-filter: blur(4px);
+    animation: fade-in 0.3s ease;
+  }
+  .modal-overlay.active {
+    display: flex;
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .modal {
+    background: rgba(255,255,255,0.95);
+    border-radius: 24px;
+    padding: 30px 34px 26px;
+    max-width: 420px;
+    width: 88%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    animation: modal-slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    position: relative;
+  }
+  @keyframes modal-slide-up {
+    from { transform: translateY(40px) scale(0.96); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+  }
+
+  .modal-close {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: rgba(0,0,0,0.06);
+    border-radius: 50%;
+    font-size: 18px;
+    cursor: pointer;
+    color: #666;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .modal-close:hover {
+    background: rgba(0,0,0,0.12);
+    color: #333;
+    transform: rotate(90deg);
+  }
+
+  .modal-icon {
+    font-size: 42px;
+    margin-bottom: 6px;
+  }
+  .modal-title {
+    font-size: clamp(20px, 3vw, 26px);
+    font-weight: 700;
+    color: #1a2a3a;
+    margin-bottom: 10px;
+  }
+  .modal-title .badge {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 12px;
+    border-radius: 20px;
+    margin-left: 8px;
+    vertical-align: middle;
+    color: #fff;
+  }
+  .badge-rain { background: #4a90d9; }
+  .badge-evap { background: #e67e22; }
+  .badge-runoff { background: #27ae60; }
+
+  .modal-desc {
+    font-size: clamp(14px, 1.8vw, 16px);
+    line-height: 1.7;
+    color: #34495e;
+    margin-bottom: 16px;
+  }
+  .modal-desc strong {
+    color: #1a3a5a;
+  }
+
+  .modal-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid #eef2f7;
+    padding-top: 14px;
+  }
+  .modal-step {
+    font-size: 13px;
+    color: #888;
+  }
+  .modal-btn {
+    padding: 8px 24px;
+    border: none;
+    border-radius: 20px;
+    background: linear-gradient(135deg, #4a90d9, #357abd);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .modal-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(74,144,217,0.3); }
+  .modal-btn:active { transform: translateY(0); }
+
+  /* ===== 底部进度条 ===== */
+  .progress-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 6px;
+    background: rgba(0,0,0,0.15);
+    z-index: 20;
+    display: flex;
+  }
+  .progress-segment {
+    flex: 1;
+    height: 100%;
+    transition: background 0.6s ease;
+    position: relative;
+  }
+  .progress-segment.done {
+    background: linear-gradient(90deg, #4a90d9, #27ae60);
+  }
+  .progress-segment:not(:last-child) {
+    border-right: 1px solid rgba(255,255,255,0.15);
+  }
+
+  .progress-labels {
+    position: absolute;
+    bottom: 10px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-around;
+    z-index: 20;
+    font-size: clamp(10px, 1vw, 13px);
+    color: rgba(255,255,255,0.5);
+    pointer-events: none;
+    padding: 0 10px;
+    transition: color 0.4s;
+  }
+  .progress-labels .plabel {
+    text-align: center;
+    transition: color 0.4s;
+  }
+  .progress-labels .plabel.done {
+    color: rgba(255,255,255,0.95);
+  }
+  .progress-labels .plabel .picon {
+    display: block;
+    font-size: clamp(14px, 1.5vw, 20px);
+    margin-bottom: 2px;
+  }
+
+  /* ===== 完成庆祝 ===== */
+  .celebration {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 40;
+    display: none;
+  }
+  .celebration.active { display: block; }
+
+  .confetti {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    animation: confetti-fall linear forwards;
+  }
+  @keyframes confetti-fall {
+    0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+  }
+
+  .complete-msg {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: clamp(24px, 4vw, 48px);
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    text-align: center;
+    animation: complete-pop 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+  }
+  .complete-msg small {
+    display: block;
+    font-size: clamp(14px, 1.8vw, 22px);
+    font-weight: 400;
+    margin-top: 8px;
+    opacity: 0.9;
+  }
+  @keyframes complete-pop {
+    from { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
+    to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  }
+
+  /* ===== 响应式 ===== */
+  @media (max-width: 640px) {
+    .scene-wrapper {
+      border-radius: 0;
+      max-width: 100vw;
+      max-height: 100vh;
+    }
+    .modal { padding: 22px 20px 20px; max-width: 92%; }
+    .river-hint, .cloud-hint, .ocean-hint { display: none; }
+    .label { font-size: 10px; }
+    .progress-labels .plabel .picon { font-size: 12px; }
+  }
+
+  @media (min-width: 1200px) {
+    .scene-wrapper {
+      border-radius: 24px;
+    }
+  }
+
+  /* 无交互时的初始脉冲引导 */
+  .initial-pulse {
+    position: absolute;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.5);
+    pointer-events: none;
+    z-index: 1;
+    animation: initial-pulse 2.5s ease-out infinite;
+  }
+  @keyframes initial-pulse {
+    0% { transform: scale(0.8); opacity: 1; }
+    100% { transform: scale(2.5); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="scene-wrapper">
+  <div class="scene" id="scene">
+
+    <!-- ===== 太阳 ===== -->
+    <div class="sun"><div class="sun-rays"></div></div>
+
+    <!-- ===== 云朵 ===== -->
+    <div class="cloud cloud-1" data-type="rain" data-idx="0">
+      <div class="cloud-body"></div>
+      <span class="cloud-hint">☔ 点击触发降水</span>
+      <div class="click-ripple"></div>
+    </div>
+    <div class="cloud cloud-2" data-type="rain" data-idx="1">
+      <div class="cloud-body"></div>
+      <span class="cloud-hint">☔ 点击触发降水</span>
+      <div class="click-ripple"></div>
+    </div>
+    <div class="cloud cloud-3" data-type="rain" data-idx="2">
+      <div class="cloud-body"></div>
+      <span class="cloud-hint">☔ 点击触发降水</span>
+      <div class="click-ripple"></div>
+    </div>
+
+    <!-- ===== 标签 ===== -->
+    <div class="label label-cloud"><span class="label-icon">☁️</span>云层</div>
+
+    <!-- ===== 山脉 ===== -->
+    <div class="mountains">
+      <div class="mountain mountain-1"><div class="mountain-snow"></div></div>
+      <div class="mountain mountain-2"><div class="mountain-snow"></div></div>
+      <div class="mountain mountain-3"></div>
+    </div>
+
+    <!-- ===== 地面与丘陵 ===== -->
+    <div class="ground">
+      <div class="hill hill-1"></div>
+      <div class="hill hill-2"></div>
+      <div class="hill hill-3"></div>
+    </div>
+
+    <!-- ===== 树木 ===== -->
+    <div class="tree tree-1"><div class="tree-top"></div><div class="tree-trunk"></div></div>
+    <div class="tree tree-2"><div class="tree-top"></div><div class="tree-trunk"></div></div>
+    <div class="tree tree-3"><div class="tree-top"></div><div class="tree-trunk"></div></div>
+    <div class="tree tree-4"><div class="tree-top"></div><div class="tree-trunk"></div></div>
+
+    <!-- ===== 河流 ===== -->
+    <div class="river" id="river" data-type="runoff">
+      <svg class="river-svg" viewBox="0 0 1000 60" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="riverGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#4fc3f7" stop-opacity="0.3"/>
+            <stop offset="30%" stop-color="#4fc3f7" stop-opacity="0.7"/>
+            <stop offset="60%" stop-color="#29b6f6" stop-opacity="0.9"/>
+            <stop offset="100%" stop-color="#0288d1" stop-opacity="0.95"/>
+          </linearGradient>
+        </defs>
+        <path d="M 0,40 Q 100,25 200,35 T 400,30 T 600,38 T 800,28 T 1000,35"
+              vector-effect="non-scaling-stroke"/>
+        <path d="M 0,40 Q 100,25 200,35 T 400,30 T 600,38 T 800,28 T 1000,35"
+              vector-effect="non-scaling-stroke" stroke="rgba(255,255,255,0.15)"
+              stroke-width="clamp(12px, 2vw, 28px)" fill="none"/>
+      </svg>
+      <div class="river-shimmer"></div>
+      <span class="river-hint">🏞️ 点击触发径流</span>
+    </div>
+    <div class="label label-river"><span class="label-icon">🏞️</span>河流</div>
+
+    <!-- ===== 海洋 ===== -->
+    <div class="ocean" id="ocean" data-type="evaporation">
+      <!-- 海浪 -->
+      <svg class="waves" viewBox="0 0 1200 30" preserveAspectRatio="none">
+        <path d="M0,15 Q30,5 60,15 T120,15 T180,15 T240,15 T300,15 T360,15 T420,15 T480,15 T540,15 T600,15 T660,15 T720,15 T780,15 T840,15 T900,15 T960,15 T1020,15 T1080,15 T1140,15 T1200,15"
+              fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="3"/>
+        <path d="M0,20 Q40,8 80,20 T160,20 T240,20 T320,20 T400,20 T480,20 T560,20 T640,20 T720,20 T800,20 T880,20 T960,20 T1040,20 T1120,20 T1200,20"
+              fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="2"/>
+      </svg>
+      <svg class="waves waves-2" viewBox="0 0 1200 30" preserveAspectRatio="none">
+        <path d="M0,10 Q30,0 60,10 T120,10 T180,10 T240,10 T300,10 T360,10 T420,10 T480,10 T540,10 T600,10 T660,10 T720,10 T780,10 T840,10 T900,10 T960,10 T1020,10 T1080,10 T1140,10 T1200,10"
+              fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="2"/>
+      </svg>
+      <div class="ocean-shimmer"></div>
+      <span class="ocean-hint">💧 点击触发蒸发</span>
+    </div>
+    <div class="label label-ocean"><span class="label-icon">🌊</span>海洋</div>
+
+    <!-- ===== 粒子动画层 ===== -->
+    <div class="particle-layer" id="particleLayer"></div>
+
+    <!-- ===== 底部进度 ===== -->
+    <div class="progress-labels" id="progressLabels">
+      <span class="plabel" data-idx="0"><span class="picon">☁️</span>降水</span>
+      <span class="plabel" data-idx="1"><span class="picon">💨</span>蒸发</span>
+      <span class="plabel" data-idx="2"><span class="picon">🏞️</span>径流</span>
+    </div>
+    <div class="progress-bar" id="progressBar">
+      <div class="progress-segment" data-idx="0"></div>
+      <div class="progress-segment" data-idx="1"></div>
+      <div class="progress-segment" data-idx="2"></div>
+    </div>
+
+    <!-- ===== 完成庆祝 ===== -->
+    <div class="celebration" id="celebration">
+      <div class="complete-msg">
+        🌟 水循环探索完成！
+        <small>蒸发 → 降水 → 径流，循环不息 🌍</small>
+      </div>
+    </div>
+
+    <!-- ===== 弹窗 ===== -->
+    <div class="modal-overlay" id="modalOverlay">
+      <div class="modal">
+        <button class="modal-close" id="modalClose">✕</button>
+        <div class="modal-icon" id="modalIcon">☁️</div>
+        <div class="modal-title" id="modalTitle">
+          降水
+          <span class="badge badge-rain">环节 ①</span>
+        </div>
+        <div class="modal-desc" id="modalDesc">
+          这是降水知识点的描述内容。
+        </div>
+        <div class="modal-footer">
+          <span class="modal-step" id="modalStep">探索进度 1/3</span>
+          <button class="modal-btn" id="modalAction">知道了 👌</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /scene -->
+</div><!-- /scene-wrapper -->
+
+<script>
+// ===== 水循环知识点数据 =====
+const KNOWLEDGE = {
+  rain: {
+    icon: '☁️',
+    title: '降水',
+    badge: '环节 ①',
+    badgeClass: 'badge-rain',
+    desc: `<strong>降水</strong>是水循环的起点。海洋和地表的水蒸发后形成水汽，水汽上升到高空遇冷凝结成云。当云中的水滴或冰晶增大到空气无法托住时，就以<strong>雨、雪、冰雹</strong>等形式降落到地面。降水是陆地淡水资源的主要来源。`,
+    step: '1/3'
+  },
+  evaporation: {
+    icon: '💨',
+    title: '蒸发',
+    badge: '环节 ②',
+    badgeClass: 'badge-evap',
+    desc: `<strong>蒸发</strong>是水从液态转变为气态的过程，是水循环的<strong>核心驱动力</strong>。太阳辐射提供的热量使水面水分子获得足够能量逸入大气。温度越高、风速越大、空气越干燥，蒸发就越强烈。海洋是地球上最大的蒸发源。`,
+    step: '2/3'
+  },
+  runoff: {
+    icon: '🏞️',
+    title: '地表径流',
+    badge: '环节 ③',
+    badgeClass: 'badge-runoff',
+    desc: `<strong>地表径流</strong>是降水或冰雪融水沿地表汇集并流动的过程。水流在重力作用下从<strong>高处流向低处</strong>，沿途冲刷地表、汇集支流，最终注入河流、湖泊和海洋。径流是塑造地表形态的重要力量，也是人类可利用的主要水资源。`,
+    step: '3/3'
+  }
+};
+
+// ===== 状态 =====
+const state = {
+  discovered: new Set(),
+  animating: false,
+  completed: false,
+  pendingType: null   // 关闭弹窗后要播放的动画类型
+};
+
+const scene = document.getElementById('scene');
+const particleLayer = document.getElementById('particleLayer');
+const modalOverlay = document.getElementById('modalOverlay');
+const modalIcon = document.getElementById('modalIcon');
+const modalTitle = document.getElementById('modalTitle');
+const modalDesc = document.getElementById('modalDesc');
+const modalStep = document.getElementById('modalStep');
+const modalClose = document.getElementById('modalClose');
+const modalAction = document.getElementById('modalAction');
+const celebration = document.getElementById('celebration');
+
+// ===== 工具函数 =====
+function rand(min, max) { return Math.random() * (max - min) + min; }
+
+function getRect(el) {
+  return el.getBoundingClientRect();
+}
+
+// ===== 雨滴动画 =====
+function triggerRain(cloudEl) {
+  if (state.animating) return;
+  state.animating = true;
+
+  const rect = cloudEl.getBoundingClientRect();
+  const sceneRect = scene.getBoundingClientRect();
+  const startX = ((rect.left + rect.width/2) - sceneRect.left) / sceneRect.width * 100;
+  const startY = ((rect.top + rect.height * 0.7) - sceneRect.top) / sceneRect.height * 100;
+  const count = 55;
+
+  let done = 0;
+  for (let i = 0; i < count; i++) {
+    const drop = document.createElement('div');
+    drop.className = 'raindrop';
+    const x = startX + rand(-8, 8);
+    const length = rand(12, 28);
+    const duration = rand(0.6, 1.2);
+    const delay = rand(0, 0.5);
+    drop.style.cssText = `
+      left: ${x}%;
+      top: ${startY}%;
+      width: ${rand(1.5, 3)}px;
+      height: ${length}px;
+      animation-duration: ${duration}s;
+      animation-delay: ${delay}s;
+      opacity: ${rand(0.3, 0.9)};
+    `;
+    particleLayer.appendChild(drop);
+    setTimeout(() => { drop.remove(); done++; if (done >= count) state.animating = false; },
+      (duration + delay) * 1000 + 50);
+  }
+
+  // 涟漪效果
+  showRipple(cloudEl);
+}
+
+// ===== 蒸发粒子动画 =====
+function triggerEvaporation() {
+  if (state.animating) return;
+  state.animating = true;
+
+  const ocean = document.getElementById('ocean');
+  const rect = ocean.getBoundingClientRect();
+  const sceneRect = scene.getBoundingClientRect();
+  const baseY = (rect.top - sceneRect.top) / sceneRect.height * 100;
+  const count = 35;
+
+  let done = 0;
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('div');
+    p.className = 'evap-particle';
+    const x = rand(15, 85);
+    const size = rand(4, 14);
+    const duration = rand(2.0, 3.5);
+    const delay = rand(0, 0.8);
+    const rise = rand(120, 250);
+    p.style.cssText = `
+      left: ${x}%;
+      bottom: ${rand(28, 34)}%;
+      width: ${size}px;
+      height: ${size}px;
+      animation-duration: ${duration}s;
+      animation-delay: ${delay}s;
+      --rise: ${rise}px;
+    `;
+    // 自定义每个粒子的上升距离
+    p.style.setProperty('--rise', rise + 'px');
+    p.style.animation = `evap-rise ${duration}s ${delay}s linear forwards`;
+    particleLayer.appendChild(p);
+    setTimeout(() => { p.remove(); done++; if (done >= count) state.animating = false; },
+      (duration + delay) * 1000 + 50);
+  }
+
+  showRipple(ocean);
+}
+
+// ===== 径流粒子动画 =====
+function triggerRunoff() {
+  if (state.animating) return;
+  state.animating = true;
+
+  const sceneRect = scene.getBoundingClientRect();
+  const count = 40;
+
+  // 预定义的路径关键点（百分比位置）
+  const pathPoints = [
+    { x: 18, y: 62 }, { x: 22, y: 64 }, { x: 28, y: 66 },
+    { x: 35, y: 65 }, { x: 42, y: 67 }, { x: 48, y: 66 },
+    { x: 55, y: 68 }, { x: 62, y: 67 }, { x: 68, y: 69 },
+    { x: 75, y: 68 }, { x: 82, y: 70 }, { x: 88, y: 72 },
+    { x: 93, y: 74 }, { x: 97, y: 77 }
+  ];
+
+  let done = 0;
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('div');
+    p.className = 'runoff-particle';
+    const size = rand(3, 7);
+    const duration = rand(1.8, 3.2);
+    const delay = rand(0, 0.6);
+    const startIdx = Math.floor(rand(0, 5));
+    const point = pathPoints[startIdx];
+
+    p.style.cssText = `
+      left: ${point.x}%;
+      top: ${point.y}%;
+      width: ${size}px;
+      height: ${size}px;
+      opacity: 0;
+    `;
+    particleLayer.appendChild(p);
+
+    // 用 JS 驱动沿路径动画
+    let progress = 0;
+    const speed = 100 / (duration * 60); // per frame
+    let frame = 0;
+    let startFrame = Math.floor(delay * 60);
+
+    function animate() {
+      frame++;
+      if (frame < startFrame) { requestAnimationFrame(animate); return; }
+
+      progress += speed;
+      if (progress >= 1) {
+        p.remove();
+        done++;
+        if (done >= count) state.animating = false;
+        return;
+      }
+
+      const idx = progress * (pathPoints.length - 1);
+      const i0 = Math.floor(idx);
+      const i1 = Math.min(i0 + 1, pathPoints.length - 1);
+      const t = idx - i0;
+      const px = pathPoints[i0].x + (pathPoints[i1].x - pathPoints[i0].x) * t;
+      const py = pathPoints[i0].y + (pathPoints[i1].y - pathPoints[i0].y) * t;
+
+      p.style.left = px + '%';
+      p.style.top = py + '%';
+      p.style.opacity = Math.min(1, progress * 3) * (1 - Math.max(0, (progress - 0.7) / 0.3));
+
+      requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+  }
+
+  const river = document.getElementById('river');
+  showRipple(river);
+}
+
+// ===== 点击波纹 =====
+function showRipple(el) {
+  const ripple = el.querySelector('.click-ripple');
+  if (ripple) {
+    ripple.classList.remove('active');
+    void ripple.offsetWidth;
+    ripple.classList.add('active');
+  }
+}
+
+// ===== 弹窗 =====
+function showModal(type) {
+  const data = KNOWLEDGE[type];
+  modalIcon.textContent = data.icon;
+  modalTitle.innerHTML = `${data.title} <span class="badge ${data.badgeClass}">${data.badge}</span>`;
+  modalDesc.innerHTML = data.desc;
+  modalStep.textContent = `探索进度 ${data.step}`;
+
+  // 记录待播放的动画类型
+  state.pendingType = type;
+
+  // 标记已发现
+  state.discovered.add(type);
+  updateProgress();
+
+  modalOverlay.classList.add('active');
+}
+
+function hideModal() {
+  modalOverlay.classList.remove('active');
+
+  // 关闭弹窗后播放对应的动画
+  const type = state.pendingType;
+  state.pendingType = null;
+  if (type === 'rain') {
+    // 任意一朵云触发雨滴
+    const clouds = document.querySelectorAll('.cloud');
+    if (clouds.length > 0) triggerRain(clouds[Math.floor(Math.random() * clouds.length)]);
+  } else if (type === 'evaporation') {
+    triggerEvaporation();
+  } else if (type === 'runoff') {
+    triggerRunoff();
+  }
+
+  checkComplete();
+}
+
+// ===== 更新进度 =====
+function updateProgress() {
+  const order = ['rain', 'evaporation', 'runoff'];
+  const segments = document.querySelectorAll('.progress-segment');
+  const labels = document.querySelectorAll('.progress-labels .plabel');
+
+  order.forEach((key, idx) => {
+    if (state.discovered.has(key)) {
+      segments[idx]?.classList.add('done');
+      labels[idx]?.classList.add('done');
+    }
+  });
+}
+
+// ===== 检查是否全部完成 =====
+function checkComplete() {
+  if (state.completed) return;
+  if (state.discovered.size >= 3) {
+    state.completed = true;
+    celebration.classList.add('active');
+    launchConfetti();
+    setTimeout(() => {
+      celebration.classList.remove('active');
+    }, 5000);
+  }
+}
+
+// ===== 彩色纸屑 =====
+function launchConfetti() {
+  const colors = ['#ff6b6b','#ffd93d','#6bcb77','#4d96ff','#ff6bcb','#a66cff','#ff9f43'];
+  for (let i = 0; i < 60; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    c.style.cssText = `
+      left: ${rand(0, 100)}%;
+      top: ${rand(-10, 10)}%;
+      width: ${rand(6, 12)}px;
+      height: ${rand(6, 12)}px;
+      background: ${color};
+      border-radius: ${Math.random() > 0.5 ? '50%' : '2px'};
+      animation-duration: ${rand(2, 4)}s;
+      animation-delay: ${rand(0, 0.8)}s;
+      opacity: ${rand(0.5, 1)};
+    `;
+    celebration.appendChild(c);
+    setTimeout(() => c.remove(), 5000);
+  }
+}
+
+// ===== 事件绑定 =====
+
+// 云朵点击 → 仅弹窗
+const cloudElements = document.querySelectorAll('.cloud');
+cloudElements.forEach(el => {
+  el.addEventListener('click', function(e) {
+    showModal('rain');
+  });
+});
+
+// 海洋点击 → 仅弹窗
+document.getElementById('ocean').addEventListener('click', function() {
+  showModal('evaporation');
+});
+
+// 河流点击 → 仅弹窗
+document.getElementById('river').addEventListener('click', function() {
+  showModal('runoff');
+});
+
+// 关闭弹窗
+function closeModal() { hideModal(); }
+modalClose.addEventListener('click', closeModal);
+modalAction.addEventListener('click', closeModal);
+modalOverlay.addEventListener('click', function(e) {
+  if (e.target === modalOverlay) closeModal();
+});
+
+// ESC 关闭
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape' && modalOverlay.classList.contains('active')) closeModal();
+});
+
+// ===== 初始淡入引导提示 =====
+setTimeout(() => {
+  const clouds = document.querySelectorAll('.cloud');
+  clouds.forEach(c => {
+    const hint = c.querySelector('.cloud-hint');
+    if (hint) {
+      hint.style.transition = 'opacity 0.6s ease, bottom 0.6s ease';
+      hint.style.opacity = '0.6';
+      hint.style.bottom = '-28px';
+      setTimeout(() => {
+        hint.style.opacity = '0';
+        hint.style.bottom = '-20px';
+      }, 3000);
+    }
+  });
+}, 1000);
+
+console.log('🌍 水循环交互模拟器已加载！');
+console.log('💡 点击云层 → 降水 | 点击海洋 → 蒸发 | 点击河流 → 径流');
+</script>
+
+</body>
+</html>
